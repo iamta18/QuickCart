@@ -6,7 +6,7 @@ export class AdminService {
     return prisma.category.create({ data });
   }
 
-  async createProduct(data: { name: string; description: string; price: number; stock: number; categoryId: string }) {
+  async createProduct(data: any) {
     const product = await prisma.product.create({
       data,
       include: { category: true },
@@ -18,10 +18,21 @@ export class AdminService {
     return product;
   }
 
-  async updateProduct(id: string, data: { name?: string; description?: string; price?: number; stock?: number; isActive?: boolean; categoryId?: string }) {
+  async updateProduct(id: string, data: any) {
     const product = await prisma.product.update({
       where: { id },
       data,
+    });
+
+    // Dispatch job to sync with Elasticsearch
+    await elasticSyncQueue.add('syncProduct', { productId: product.id });
+
+    return product;
+  }
+  async deleteProduct(id: string) {
+    const product = await prisma.product.update({
+      where: { id },
+      data: { isActive: false, stock: 0 },
     });
 
     // Dispatch job to sync with Elasticsearch

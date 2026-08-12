@@ -52,25 +52,30 @@ export const StripeCheckout = () => {
     e.preventDefault();
     setStep('processing');
 
-    // Simulate 1.5s Stripe API call delay
-    setTimeout(() => {
-      const newOrder = createOrder({
-        customerName: customerName || 'Valued Customer',
-        customerEmail: customerEmail || 'customer@example.com',
-        total: parseFloat(cartTotal.toFixed(2)),
-        itemsCount: cart.reduce((a, b) => a + b.quantity, 0),
-        items: cart.map(({ product, quantity }) => ({
-          id: product.id,
-          title: product.title,
-          price: product.price,
-          quantity
-        })),
-        paymentMethod: `Stripe (Card ending ${cardNumber.slice(-4) || '4242'})`,
-        shippingAddress: address
-      });
+    // Simulate 1.5s processing delay
+    setTimeout(async () => {
+      try {
+        const newOrderData = {
+          customerDetails: {
+            customerName: customerName || 'Valued Customer',
+            customerEmail: customerEmail || 'customer@example.com',
+            shippingAddress: address
+          },
+          items: cart.map(({ product, quantity }) => ({
+            id: product.id,
+            title: product.title,
+            price: product.price,
+            quantity
+          }))
+        };
 
-      setPlacedOrder(newOrder);
-      setStep('success');
+        const res = await createOrder(newOrderData);
+        setPlacedOrder(res); // Note: backend returns { newOrder, calculatedTotal } or similar. We rely on the returned object having an 'id'.
+        setStep('success');
+      } catch (err) {
+        console.error('Checkout failed', err);
+        setStep('payment');
+      }
     }, 1500);
   };
 
@@ -196,19 +201,19 @@ export const StripeCheckout = () => {
             <div className="flex justify-between text-slate-600">
               <span>Subtotal ({cart.length} items)</span>
               <span className="font-bold text-slate-900 font-tabular">
-                ${cartSubtotal.toFixed(2)}
+                ?{cartSubtotal.toFixed(2)}
               </span>
             </div>
             <div className="flex justify-between text-slate-600">
               <span>Tax & Shipping</span>
               <span className="font-bold text-slate-900 font-tabular">
-                ${(cartTax + cartShipping).toFixed(2)}
+                ?{(cartTax + cartShipping).toFixed(2)}
               </span>
             </div>
             <div className="flex justify-between text-sm font-black text-slate-900 pt-2 border-t border-slate-200">
               <span>Total Charge</span>
               <span className="text-blue-600 font-tabular">
-                ${cartTotal.toFixed(2)}
+                ?{cartTotal.toFixed(2)}
               </span>
             </div>
           </div>
@@ -221,7 +226,7 @@ export const StripeCheckout = () => {
             className="w-full shadow-lg shadow-emerald-600/30 py-3"
             icon={Lock}
           >
-            Authorize & Pay ${cartTotal.toFixed(2)}
+            Authorize & Pay ?{cartTotal.toFixed(2)}
           </Button>
         </form>
       )}
@@ -239,7 +244,7 @@ export const StripeCheckout = () => {
             <p className="text-xs text-slate-500 mt-1">
               Order Reference:{' '}
               <span className="font-mono font-bold text-slate-800">
-                {placedOrder.id}
+                {placedOrder.id || placedOrder.orderId}
               </span>
             </p>
           </div>
@@ -248,22 +253,22 @@ export const StripeCheckout = () => {
           <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 text-left space-y-3 max-w-md mx-auto text-xs">
             <div className="flex justify-between border-b border-slate-200 pb-2">
               <span className="font-bold text-slate-700">Customer:</span>
-              <span className="text-slate-900">{placedOrder.customerName}</span>
+              <span className="text-slate-900">{placedOrder.customerName || customerName}</span>
             </div>
             <div className="flex justify-between border-b border-slate-200 pb-2">
               <span className="font-bold text-slate-700">Payment Status:</span>
               <span className="text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 uppercase">
-                {placedOrder.paymentStatus}
+                {placedOrder.status || 'PENDING'}
               </span>
             </div>
             <div className="flex justify-between border-b border-slate-200 pb-2">
               <span className="font-bold text-slate-700">Method:</span>
-              <span className="text-slate-900">{placedOrder.paymentMethod}</span>
+              <span className="text-slate-900">Stripe Card</span>
             </div>
             <div className="flex justify-between">
               <span className="font-bold text-slate-700">Total Paid:</span>
               <span className="text-slate-900 font-extrabold font-tabular text-sm">
-                ${placedOrder.total.toFixed(2)}
+                ?{placedOrder.totalAmount ? placedOrder.totalAmount.toFixed(2) : cartTotal.toFixed(2)}
               </span>
             </div>
           </div>
@@ -276,3 +281,4 @@ export const StripeCheckout = () => {
     </Modal>
   );
 };
+

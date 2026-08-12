@@ -21,6 +21,7 @@ export const initElasticsearch = async () => {
             stock: { type: 'integer' },
             isActive: { type: 'boolean' },
             categoryId: { type: 'keyword' },
+            embedding: { type: 'dense_vector', dims: 384, index: true, similarity: 'cosine' },
           },
         },
       });

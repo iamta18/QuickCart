@@ -12,8 +12,8 @@ export const OrderTable = () => {
   const filteredOrders = orders.filter(
     (o) =>
       o.id.toLowerCase().includes(search.toLowerCase()) ||
-      o.customerName.toLowerCase().includes(search.toLowerCase()) ||
-      o.customerEmail.toLowerCase().includes(search.toLowerCase())
+      (o.customerName || o.userId || '').toLowerCase().includes(search.toLowerCase()) ||
+      (o.customerEmail || '').toLowerCase().includes(search.toLowerCase())
   );
 
   const getFulfillmentBadgeVariant = (status) => {
@@ -82,35 +82,35 @@ export const OrderTable = () => {
 
                 {/* Customer */}
                 <td className="py-3.5 px-4">
-                  <div className="font-bold text-slate-900">{order.customerName}</div>
-                  <div className="text-[11px] text-slate-400">{order.customerEmail}</div>
+                  <div className="font-bold text-slate-900">{order.customerName || order.userId}</div>
+                  <div className="text-[11px] text-slate-400">{order.customerEmail || 'N/A'}</div>
                 </td>
 
                 {/* Date */}
                 <td className="py-3.5 px-4 text-slate-600 font-tabular">
-                  {order.date}
+                  {new Date(order.createdAt || order.date).toLocaleDateString()}
                 </td>
 
                 {/* Total */}
                 <td className="py-3.5 px-4 font-extrabold font-tabular text-slate-900">
-                  ${order.total.toFixed(2)}
+                  ₹{(order.totalAmount || order.total || 0).toFixed(2)}
                 </td>
 
                 {/* Payment Badge */}
                 <td className="py-3.5 px-4">
-                  <Badge variant={order.paymentStatus === 'paid' ? 'emerald' : 'rose'}>
-                    Stripe • {order.paymentStatus.toUpperCase()}
+                  <Badge variant={(order.paymentStatus || 'paid') === 'paid' ? 'emerald' : 'rose'}>
+                    Stripe • {(order.paymentStatus || 'paid').toUpperCase()}
                   </Badge>
                 </td>
 
                 {/* Fulfillment Status Selector */}
                 <td className="py-3.5 px-4">
                   <div className="flex items-center gap-2">
-                    <Badge variant={getFulfillmentBadgeVariant(order.fulfillmentStatus)}>
-                      {order.fulfillmentStatus}
+                    <Badge variant={getFulfillmentBadgeVariant(order.status || order.fulfillmentStatus)}>
+                      {order.status || order.fulfillmentStatus}
                     </Badge>
                     <select
-                      value={order.fulfillmentStatus}
+                      value={order.status || order.fulfillmentStatus}
                       onChange={(e) => updateOrderStatus(order.id, e.target.value)}
                       className="text-xs bg-slate-50 border border-slate-200 rounded px-2 py-1 text-slate-700 font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
                     >
@@ -150,7 +150,7 @@ export const OrderTable = () => {
             <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2 text-xs">
               <div className="flex justify-between">
                 <span className="font-bold text-slate-700">Customer:</span>
-                <span>{selectedOrderDetails.customerName} ({selectedOrderDetails.customerEmail})</span>
+                <span>{selectedOrderDetails.customerName || selectedOrderDetails.userId} ({selectedOrderDetails.customerEmail || 'N/A'})</span>
               </div>
               <div className="flex justify-between">
                 <span className="font-bold text-slate-700">Address:</span>
@@ -158,7 +158,7 @@ export const OrderTable = () => {
               </div>
               <div className="flex justify-between">
                 <span className="font-bold text-slate-700">Payment:</span>
-                <span>{selectedOrderDetails.paymentMethod}</span>
+                <span>{selectedOrderDetails.paymentMethod || 'Stripe'}</span>
               </div>
             </div>
 
@@ -170,20 +170,20 @@ export const OrderTable = () => {
               {selectedOrderDetails.items.map((item, idx) => (
                 <div key={idx} className="p-3 flex items-center justify-between text-xs bg-white">
                   <div>
-                    <span className="font-bold text-slate-900">{item.title}</span>
+                    <span className="font-bold text-slate-900">{item.product?.title || item.title}</span>
                     <span className="text-slate-400 block text-[11px]">
-                      Quantity: {item.quantity} × ${item.price.toFixed(2)}
+                      Quantity: {item.quantity} × ₹{(item.unitPrice || item.price || 0).toFixed(2)}
                     </span>
                   </div>
                   <span className="font-bold font-tabular text-slate-900">
-                    ${(item.quantity * item.price).toFixed(2)}
+                    ₹{(item.quantity * (item.unitPrice || item.price || 0)).toFixed(2)}
                   </span>
                 </div>
               ))}
             </div>
 
             <div className="text-right text-sm font-black text-slate-900 font-tabular pt-2">
-              Total Order Amount: ${selectedOrderDetails.total.toFixed(2)}
+              Total Order Amount: ₹{(selectedOrderDetails.totalAmount || selectedOrderDetails.total || 0).toFixed(2)}
             </div>
           </div>
         </Modal>

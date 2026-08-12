@@ -125,9 +125,9 @@ export const FilterSidebar = () => {
           className="w-full accent-blue-600 cursor-pointer"
         />
         <div className="flex items-center justify-between text-[11px] text-slate-400 font-medium font-tabular">
-          <span>$0</span>
-          <span>$250</span>
-          <span>$500</span>
+          <span>₹0</span>
+          <span>₹250</span>
+          <span>₹500</span>
         </div>
       </div>
 

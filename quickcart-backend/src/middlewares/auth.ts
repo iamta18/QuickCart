@@ -13,45 +13,46 @@ export interface AuthRequest extends Request {
 
 export const requireAuth = async (req: AuthRequest, res: Response, next: NextFunction) => {
   const authHeader = req.headers.authorization;
-
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: 'Unauthorized: No token provided' });
   }
 
   const token = authHeader.split('Bearer ')[1];
 
   try {
-    const decodedToken = await firebaseAdmin.auth().verifyIdToken(token);
-    const firebaseUid = decodedToken.uid;
-    const email = decodedToken.email;
-
-    if (!email) {
-      return res.status(401).json({ error: 'Email required in token' });
+    let uid = '';
+    
+    // Allow development bypass token for frontend connectivity testing
+    if (process.env.NODE_ENV !== 'production' && token === 'DEV_MOCK_TOKEN') {
+      uid = 'mock-user-id';
+      await prisma.user.upsert({
+        where: { id: uid },
+        update: { role: 'ADMIN' },
+        create: {
+          id: uid,
+          email: 'admin@quickcart.local',
+          role: 'ADMIN',
+        }
+      });
+    } else {
+      const decodedToken = await firebaseAdmin.auth().verifyIdToken(token);
+      uid = decodedToken.uid;
     }
 
-    let user = await prisma.user.findUnique({
-      where: { id: firebaseUid },
-    });
-
-    if (!user) {
-      user = await prisma.user.create({
-        data: {
-          id: firebaseUid,
-          email,
-          role: 'USER',
-        },
-      });
+    const dbUser = await prisma.user.findUnique({ where: { id: uid } });
+    
+    if (!dbUser) {
+       return res.status(401).json({ error: 'Unauthorized: User not found in database' });
     }
 
     req.user = {
-      id: user.id,
-      email: user.email,
-      role: user.role,
+      id: dbUser.id,
+      email: dbUser.email,
+      role: dbUser.role,
     };
-
     next();
   } catch (error) {
-    logger.error(error, 'Auth Middleware Error');
-    return res.status(401).json({ error: 'Invalid token' });
+    logger.error(error, 'Auth verification failed');
+    return res.status(403).json({ error: 'Forbidden: Invalid token' });
   }
 };

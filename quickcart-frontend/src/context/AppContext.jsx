@@ -1,16 +1,35 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { INITIAL_PRODUCTS, INITIAL_ORDERS, CATEGORIES } from '../data/initialData';
+import { CATEGORIES } from '../data/initialData';
+import { api } from '../api';
 
 const AppContext = createContext();
 
 export const AppProvider = ({ children }) => {
-  // App View State ('storefront' | 'admin')
+  // App View State ('storefront' | 'admin' | 'search_results' | 'wishlist' | 'orders')
   const [view, setView] = useState('storefront');
 
   // Core Data
-  const [products, setProducts] = useState(INITIAL_PRODUCTS);
-  const [orders, setOrders] = useState(INITIAL_ORDERS);
-  const [cart, setCart] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [cart, setCart] = useState(() => {
+    const saved = localStorage.getItem('quickcart_cart');
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [wishlist, setWishlist] = useState(() => {
+    const saved = localStorage.getItem('quickcart_wishlist');
+    return saved ? JSON.parse(saved) : [];
+  });
+  
+  useEffect(() => {
+    localStorage.setItem('quickcart_cart', JSON.stringify(cart));
+  }, [cart]);
+
+  useEffect(() => {
+    localStorage.setItem('quickcart_wishlist', JSON.stringify(wishlist));
+  }, [wishlist]);
+  const [searchResults, setSearchResults] = useState([]);
+  
+  const [isLoading, setIsLoading] = useState(true);
 
   // Auth User State (Firebase Auth Mock)
   const [user, setUser] = useState({
@@ -23,10 +42,11 @@ export const AppProvider = ({ children }) => {
 
   // Storefront Filter States
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedCategories, setSelectedCategories] = useState([]);
   const [priceRange, setPriceRange] = useState([0, 500]);
   const [inStockOnly, setInStockOnly] = useState(false);
-  const [sortBy, setSortBy] = useState('popular'); // 'popular' | 'price-low' | 'price-high' | 'newest'
+  const [sortBy, setSortBy] = useState('popular');
 
   // Modals & Drawers States
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -50,6 +70,54 @@ export const AppProvider = ({ children }) => {
 
   const removeToast = (id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  // Fetch Data on Load
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setIsLoading(true);
+        const fetchedProducts = await api.getProducts();
+        setProducts(fetchedProducts);
+
+        if (isLoggedIn) {
+          const fetchedOrders = await api.getOrders();
+          setOrders(fetchedOrders);
+        }
+      } catch (error) {
+        console.error("Failed to fetch initial data:", error);
+        addToast("Error connecting to server. Is the backend running?", "error");
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchData();
+  }, [isLoggedIn]);
+
+  // Wishlist Operations
+  const toggleWishlist = (product) => {
+    const isFavorited = wishlist.some(p => p.id === product.id);
+    if (isFavorited) {
+      addToast('Removed from wishlist', 'info');
+      setWishlist(prev => prev.filter(p => p.id !== product.id));
+    } else {
+      addToast('Added to wishlist!', 'success');
+      setWishlist(prev => [...prev, product]);
+    }
+  };
+
+  // Search Operations
+  const performSearch = async (query) => {
+    try {
+      setIsLoading(true);
+      const results = await api.searchProducts(query);
+      setSearchResults(results);
+      setView('search_results');
+    } catch (error) {
+      addToast("Failed to search products", "error");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // Cart Operations
@@ -91,96 +159,68 @@ export const AppProvider = ({ children }) => {
     setCart([]);
   };
 
-  // Product CRUD (Admin & General)
-  const addProduct = (newProdData) => {
-    const id = `prod-${Date.now().toString().slice(-4)}`;
-    const newProduct = {
-      id,
-      rating: 5.0,
-      reviewsCount: 0,
-      badge: newProdData.stock < 10 ? 'Low Stock' : 'New',
-      ...newProdData,
-      price: parseFloat(newProdData.price),
-      stock: parseInt(newProdData.stock, 10)
-    };
-    setProducts((prev) => [newProduct, ...prev]);
-    addToast(`Product "${newProduct.title}" created successfully!`, 'success');
+  // Product CRUD
+  const addProduct = async (newProdData) => {
+    try {
+      const newProduct = await api.addProduct({
+        ...newProdData,
+        price: parseFloat(newProdData.price),
+        stock: parseInt(newProdData.stock, 10)
+      });
+      setProducts((prev) => [newProduct, ...prev]);
+      addToast(`Product created successfully!`, 'success');
+    } catch (error) {
+      addToast(error.message || 'Failed to create product', 'error');
+    }
   };
 
-  const updateProduct = (updatedProd) => {
-    setProducts((prev) =>
-      prev.map((p) => (p.id === updatedProd.id ? updatedProd : p))
-    );
-    addToast(`Updated product "${updatedProd.title}"`, 'success');
+  const updateProduct = async (updatedProd) => {
+    try {
+      const res = await api.updateProduct(updatedProd.id, {
+        ...updatedProd,
+        price: parseFloat(updatedProd.price),
+        stock: parseInt(updatedProd.stock, 10)
+      });
+      setProducts((prev) =>
+        prev.map((p) => (p.id === res.id ? res : p))
+      );
+      addToast(`Updated product "${updatedProd.title}"`, 'success');
+    } catch (error) {
+      addToast(error.message || 'Failed to update product', 'error');
+    }
   };
 
-  const deleteProduct = (productId) => {
-    const prod = products.find((p) => p.id === productId);
-    setProducts((prev) => prev.filter((p) => p.id !== productId));
-    addToast(`Deleted product "${prod ? prod.title : productId}"`, 'warning');
+  const deleteProduct = async (productId) => {
+    try {
+      await api.deleteProduct(productId);
+      setProducts((prev) => prev.filter((p) => p.id !== productId));
+      addToast(`Deleted product`, 'warning');
+    } catch (error) {
+      addToast(error.message || 'Failed to delete product', 'error');
+    }
   };
 
   // Order Operations
-  const updateOrderStatus = (orderId, newFulfillmentStatus) => {
-    setOrders((prev) =>
-      prev.map((order) =>
-        order.id === orderId
-          ? { ...order, fulfillmentStatus: newFulfillmentStatus }
-          : order
-      )
-    );
-    addToast(`Order ${orderId} updated to ${newFulfillmentStatus}`, 'success');
-  };
-
-  const createOrder = (orderData) => {
-    const orderId = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
-    const newOrder = {
-      id: orderId,
-      date: new Date().toISOString().replace('T', ' ').slice(0, 16),
-      paymentStatus: 'paid',
-      fulfillmentStatus: 'Pending',
-      ...orderData
-    };
-    setOrders((prev) => [newOrder, ...prev]);
-    
-    // Deduct stock for items
-    setProducts((prevProducts) =>
-      prevProducts.map((p) => {
-        const cartItem = orderData.items.find((item) => item.id === p.id);
-        if (cartItem) {
-          const newStock = Math.max(0, p.stock - cartItem.quantity);
-          return {
-            ...p,
-            stock: newStock,
-            badge: newStock < 10 ? (newStock === 0 ? 'Out of Stock' : 'Low Stock') : p.badge
-          };
-        }
-        return p;
-      })
-    );
-
-    clearCart();
-    addToast(`Order ${orderId} placed successfully!`, 'success');
-    return newOrder;
-  };
-
-  // Auth Operations (Mock)
-  const login = (email, password) => {
-    setIsLoggedIn(true);
-    setUser({
-      name: email.split('@')[0] || 'User',
-      email: email,
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
-      role: 'Customer'
-    });
-    setIsAuthModalOpen(false);
-    addToast('Signed in successfully', 'success');
-  };
-
-  const logout = () => {
-    setIsLoggedIn(false);
-    setUser(null);
-    addToast('Signed out', 'info');
+  const createOrder = async (orderData) => {
+    try {
+      const res = await api.createOrder(orderData);
+      
+      // Optionally re-fetch orders, or push a mock order object for the UI until next fetch
+      setOrders(prev => [{
+        id: res.orderId,
+        totalAmount: orderData.total,
+        status: 'PENDING',
+        createdAt: new Date().toISOString(),
+        items: []
+      }, ...prev]);
+      
+      clearCart();
+      addToast(`Order placed successfully!`, 'success');
+      return res;
+    } catch (error) {
+      addToast('Failed to place order', 'error');
+      throw error;
+    }
   };
 
   // Calculate cart subtotal, tax, shipping, total
@@ -189,63 +229,39 @@ export const AppProvider = ({ children }) => {
     0
   );
   const cartTax = cartSubtotal * 0.08;
-  const cartShipping = cartSubtotal >= 100 || cartSubtotal === 0 ? 0 : 12.00;
+  const cartShipping = cartSubtotal >= 1000 || cartSubtotal === 0 ? 0 : 12.00;
   const cartTotal = cartSubtotal + cartTax + cartShipping;
   const cartItemsCount = cart.reduce((acc, item) => acc + item.quantity, 0);
 
   return (
     <AppContext.Provider
       value={{
-        view,
-        setView,
+        view, setView,
         products,
         orders,
         cart,
-        user,
-        isLoggedIn,
-        searchQuery,
-        setSearchQuery,
-        selectedCategories,
-        setSelectedCategories,
-        priceRange,
-        setPriceRange,
-        inStockOnly,
-        setInStockOnly,
-        sortBy,
-        setSortBy,
-        isCartOpen,
-        setIsCartOpen,
-        isAuthModalOpen,
-        setIsAuthModalOpen,
-        isCheckoutOpen,
-        setIsCheckoutOpen,
-        isAddProductOpen,
-        setIsAddProductOpen,
-        editingProduct,
-        setEditingProduct,
-        selectedProductDetail,
-        setSelectedProductDetail,
-        deleteConfirmationProduct,
-        setDeleteConfirmationProduct,
-        toasts,
-        addToast,
-        removeToast,
-        addToCart,
-        updateCartQty,
-        removeFromCart,
-        clearCart,
-        addProduct,
-        updateProduct,
-        deleteProduct,
-        updateOrderStatus,
+        wishlist, toggleWishlist,
+        searchResults, performSearch,
+        isLoading,
+        user, isLoggedIn,
+        searchQuery, setSearchQuery,
+        selectedCategory, setSelectedCategory,
+        selectedCategories, setSelectedCategories,
+        priceRange, setPriceRange,
+        inStockOnly, setInStockOnly,
+        sortBy, setSortBy,
+        isCartOpen, setIsCartOpen,
+        isAuthModalOpen, setIsAuthModalOpen,
+        isCheckoutOpen, setIsCheckoutOpen,
+        isAddProductOpen, setIsAddProductOpen,
+        editingProduct, setEditingProduct,
+        selectedProductDetail, setSelectedProductDetail,
+        deleteConfirmationProduct, setDeleteConfirmationProduct,
+        toasts, addToast, removeToast,
+        addToCart, updateCartQty, removeFromCart, clearCart,
+        addProduct, updateProduct, deleteProduct,
         createOrder,
-        login,
-        logout,
-        cartSubtotal,
-        cartTax,
-        cartShipping,
-        cartTotal,
-        cartItemsCount,
+        cartSubtotal, cartTax, cartShipping, cartTotal, cartItemsCount,
         categories: CATEGORIES
       }}
     >

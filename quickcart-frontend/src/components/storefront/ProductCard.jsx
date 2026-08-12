@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Star, ShoppingCart, Eye, Check } from 'lucide-react';
+import { Star, Truck, Heart } from 'lucide-react';
 import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
 
 export const ProductCard = ({ product }) => {
-  const { addToCart, setSelectedProductDetail } = useApp();
+  const { addToCart, setSelectedProductDetail, wishlist, toggleWishlist } = useApp();
   const [isAdded, setIsAdded] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+
+  const isFavorited = wishlist.some(p => p.id === product.id);
 
   const handleQuickAdd = (e) => {
     e.stopPropagation();
@@ -16,93 +18,92 @@ export const ProductCard = ({ product }) => {
     setTimeout(() => setIsAdded(false), 1500);
   };
 
-  const getBadgeVariant = (badgeText, stock) => {
-    if (stock === 0) return 'rose';
-    if (stock < 10) return 'amber';
-    if (badgeText === 'Best Seller') return 'emerald';
-    if (badgeText === 'New') return 'blue';
-    return 'slate';
+  const handleToggleWishlist = (e) => {
+    e.stopPropagation();
+    toggleWishlist(product);
   };
 
   return (
     <div
       onClick={() => setSelectedProductDetail(product)}
-      className="group bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col overflow-hidden cursor-pointer relative"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      className="group bg-white rounded-2xl p-3 border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col cursor-pointer relative"
     >
       {/* Image Container */}
-      <div className="relative aspect-4/3 overflow-hidden bg-slate-100">
+      <div className="relative aspect-square overflow-hidden bg-slate-100 rounded-xl mb-4">
         <img
           src={product.image}
           alt={product.title}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          className="w-full h-full object-cover mix-blend-multiply group-hover:scale-105 transition-transform duration-500"
           loading="lazy"
         />
 
-        {/* Badge Pill */}
-        <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
-          <Badge variant={getBadgeVariant(product.badge, product.stock)}>
-            {product.stock === 0 ? 'Out of Stock' : product.stock < 10 ? `Low Stock (${product.stock} left)` : product.badge}
-          </Badge>
+        {/* Rating Badge on Image */}
+        <div className="absolute bottom-2 left-2 bg-emerald-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 shadow-sm">
+          <Star className="w-3 h-3 fill-white" />
+          {product.rating}
         </div>
-
-        {/* Hover Quick View Overlay */}
-        <div className="absolute inset-0 bg-slate-900/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 backdrop-blur-[2px]">
-          <span className="bg-white text-slate-900 text-xs font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 transform translate-y-2 group-hover:translate-y-0 transition-transform">
-            <Eye className="w-3.5 h-3.5 text-blue-600" />
-            Quick View
-          </span>
-        </div>
+        
+        {/* Heart icon on top right */}
+        <button 
+          onClick={handleToggleWishlist}
+          className={`absolute top-2 right-2 p-1.5 rounded-full shadow-sm transition-colors ${
+            isFavorited ? 'bg-rose-50 text-rose-500' : 'bg-white/80 hover:bg-white text-slate-400 hover:text-rose-500'
+          }`}
+        >
+          <Heart className={`w-4 h-4 ${isFavorited ? 'fill-rose-500 text-rose-500' : ''}`} />
+        </button>
       </div>
 
       {/* Product Details */}
-      <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
+      <div className="flex-1 flex flex-col justify-between">
         <div>
-          <div className="flex items-center justify-between text-xs text-slate-400 font-medium mb-1">
-            <span>{product.category}</span>
-            <span className="font-mono text-[11px] text-slate-400">{product.sku}</span>
-          </div>
-
-          <h3 className="text-sm font-bold text-slate-900 line-clamp-1 group-hover:text-blue-600 transition-colors">
+          <h3 className="text-sm font-bold text-slate-900 line-clamp-2 leading-tight group-hover:text-teal-700 transition-colors mb-1">
             {product.title}
           </h3>
+          
+          <div className="text-[10px] text-slate-500 mb-2">
+            {product.reviewsCount} reviews
+          </div>
 
-          {/* Rating Stars */}
-          <div className="flex items-center gap-1.5 mt-1.5">
-            <div className="flex items-center text-amber-400">
-              <Star className="w-3.5 h-3.5 fill-amber-400" />
-            </div>
-            <span className="text-xs font-bold text-slate-800 font-tabular">
-              {product.rating}
+          <div className="flex items-baseline gap-2 mb-1">
+            <span className="text-sm font-black text-slate-900 tracking-tight">
+              ₹{product.price.toFixed(0)}
             </span>
-            <span className="text-xs text-slate-400">
-              ({product.reviewsCount})
-            </span>
+            {product.originalPrice && (
+              <>
+                <span className="text-[11px] text-slate-400 line-through">
+                  ₹{product.originalPrice.toFixed(0)}
+                </span>
+                <span className="text-[10px] font-bold text-rose-600">
+                  {Math.round((1 - product.price / product.originalPrice) * 100)}% off
+                </span>
+              </>
+            )}
+          </div>
+          
+          <div className="flex items-center gap-1 text-[10px] font-medium text-slate-600 mb-3">
+            <Truck className="w-3 h-3 text-slate-400" />
+            FREE delivery
           </div>
         </div>
 
-        {/* Pricing & Add Button */}
-        <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-          <div>
-            <div className="text-lg font-black text-slate-900 font-tabular tracking-tight">
-              ${product.price.toFixed(2)}
-            </div>
-            {product.originalPrice && (
-              <div className="text-xs text-slate-400 font-tabular line-through">
-                ${product.originalPrice.toFixed(2)}
-              </div>
-            )}
-          </div>
-
-          <Button
-            size="sm"
-            variant={isAdded ? 'success' : product.stock <= 0 ? 'outline' : 'primary'}
-            disabled={product.stock <= 0}
+        {/* Add Button */}
+        <div className="flex items-center gap-2">
+          <button
             onClick={handleQuickAdd}
-            icon={isAdded ? Check : ShoppingCart}
-            className="shrink-0"
+            disabled={product.stock <= 0}
+            className={`flex-1 py-1.5 rounded-full text-xs font-bold transition-colors ${
+              isAdded 
+                ? 'bg-emerald-600 text-white' 
+                : product.stock <= 0
+                  ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                  : 'bg-teal-700 hover:bg-teal-800 text-white'
+            }`}
           >
-            {isAdded ? 'Added' : product.stock <= 0 ? 'Sold Out' : 'Add'}
-          </Button>
+            {isAdded ? 'Added' : product.stock <= 0 ? 'Out of Stock' : 'Add to Cart'}
+          </button>
         </div>
       </div>
     </div>

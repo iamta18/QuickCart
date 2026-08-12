@@ -15,7 +15,7 @@ export const getAllProducts = async (req: Request, res: Response, next: NextFunc
 
 export const getProductById = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const product = await catalogService.getProductById(req.params.id);
+    const product = await catalogService.getProductById(req.params.id as string);
     if (!product) {
       return res.status(404).json({ error: 'Product not found' });
     }

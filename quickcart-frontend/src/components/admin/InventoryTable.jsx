@@ -19,11 +19,12 @@ export const InventoryTable = () => {
   // Filter products
   const filteredProducts = products.filter((prod) => {
     const matchSearch =
-      prod.title.toLowerCase().includes(search.toLowerCase()) ||
-      prod.sku.toLowerCase().includes(search.toLowerCase());
+      (prod.title || '').toLowerCase().includes(search.toLowerCase()) ||
+      (prod.sku || '').toLowerCase().includes(search.toLowerCase());
 
+    const catName = typeof prod.category === 'object' ? prod.category?.name : prod.category;
     const matchCategory =
-      categoryFilter === 'All Categories' || prod.category === categoryFilter;
+      categoryFilter === 'All Categories' || catName === categoryFilter;
 
     return matchSearch && matchCategory;
   });
@@ -112,17 +113,17 @@ export const InventoryTable = () => {
 
                   {/* SKU */}
                   <td className="py-3.5 px-4 font-mono text-[11px] text-slate-600">
-                    {prod.sku}
+                  {prod.sku || 'N/A'}
                   </td>
 
                   {/* Category */}
                   <td className="py-3.5 px-4">
-                    <Badge variant="slate">{prod.category}</Badge>
+                    <Badge variant="slate">{typeof prod.category === 'object' ? prod.category?.name : (prod.category || 'N/A')}</Badge>
                   </td>
 
                   {/* Price */}
                   <td className="py-3.5 px-4 font-bold font-tabular text-slate-900">
-                    ${prod.price.toFixed(2)}
+                    ₹{(prod.price || 0).toFixed(2)}
                   </td>
 
                   {/* Stock Pill */}

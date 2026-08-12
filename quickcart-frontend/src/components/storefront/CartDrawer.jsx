@@ -18,7 +18,7 @@ export const CartDrawer = () => {
     setIsCheckoutOpen
   } = useApp();
 
-  const freeShippingThreshold = 100;
+  const freeShippingThreshold = 1000;
   const remainingForFreeShipping = Math.max(0, freeShippingThreshold - cartSubtotal);
   const freeShippingProgress = Math.min(100, (cartSubtotal / freeShippingThreshold) * 100);
 
@@ -37,7 +37,7 @@ export const CartDrawer = () => {
             <span className="flex items-center gap-1.5 text-slate-700">
               <Truck className="w-4 h-4 text-blue-600" />
               {remainingForFreeShipping > 0
-                ? `Add $${remainingForFreeShipping.toFixed(2)} for FREE Shipping`
+                ? `Add ₹${remainingForFreeShipping.toFixed(0)} for FREE Shipping`
                 : '🎉 You unlocked FREE Express Shipping!'}
             </span>
             <span className="text-blue-600 font-bold font-tabular">
@@ -71,7 +71,7 @@ export const CartDrawer = () => {
                     SKU: {product.sku}
                   </p>
                   <p className="text-xs font-extrabold text-slate-900 font-tabular mt-0.5">
-                    ${product.price.toFixed(2)}
+                    ₹{product.price.toFixed(0)}
                   </p>
 
                   {/* Quantity Control Row */}
@@ -106,7 +106,7 @@ export const CartDrawer = () => {
 
                 <div className="text-right">
                   <span className="text-sm font-extrabold text-slate-900 font-tabular">
-                    ${(product.price * quantity).toFixed(2)}
+                    ₹{(product.price * quantity).toFixed(0)}
                   </span>
                 </div>
               </div>
@@ -131,13 +131,13 @@ export const CartDrawer = () => {
               <div className="flex justify-between">
                 <span>Subtotal</span>
                 <span className="font-bold text-slate-900 font-tabular">
-                  ${cartSubtotal.toFixed(2)}
+                  ₹{cartSubtotal.toFixed(0)}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span>Estimated Tax (8%)</span>
                 <span className="font-bold text-slate-900 font-tabular">
-                  ${cartTax.toFixed(2)}
+                  ₹{cartTax.toFixed(0)}
                 </span>
               </div>
               <div className="flex justify-between">
@@ -146,14 +146,14 @@ export const CartDrawer = () => {
                   {cartShipping === 0 ? (
                     <span className="text-emerald-600 font-extrabold">FREE</span>
                   ) : (
-                    `$${cartShipping.toFixed(2)}`
+                    `₹${cartShipping.toFixed(0)}`
                   )}
                 </span>
               </div>
               <div className="flex justify-between text-base font-black text-slate-900 pt-2 border-t border-slate-100">
                 <span>Total Amount</span>
-                <span className="font-tabular text-blue-600">
-                  ${cartTotal.toFixed(2)}
+                <span className="font-tabular text-teal-700">
+                  ₹{cartTotal.toFixed(0)}
                 </span>
               </div>
             </div>
@@ -161,14 +161,14 @@ export const CartDrawer = () => {
             <Button
               variant="primary"
               size="lg"
-              className="w-full shadow-lg shadow-blue-600/30 py-3"
+              className="w-full bg-teal-700 hover:bg-teal-800 shadow-lg shadow-teal-700/30 py-3 border-transparent"
               onClick={() => {
                 setIsCartOpen(false);
                 setIsCheckoutOpen(true);
               }}
               icon={ArrowRight}
             >
-              Proceed to Stripe Checkout (${cartTotal.toFixed(2)})
+              Proceed to Checkout (₹{cartTotal.toFixed(0)})
             </Button>
           </div>
         )}

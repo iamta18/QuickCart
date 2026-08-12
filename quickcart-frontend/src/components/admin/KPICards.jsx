@@ -14,15 +14,15 @@ export const KPICards = () => {
   const { products, orders } = useApp();
 
   // Dynamic calculations based on live state
-  const totalRevenue = orders.reduce((acc, order) => acc + order.total, 0);
+  const totalRevenue = orders.reduce((acc, order) => acc + (order.totalAmount || order.total || 0), 0);
   const totalOrdersCount = orders.length;
   const lowStockCount = products.filter((p) => p.stock < 10).length;
-  const uniqueCustomers = new Set(orders.map((o) => o.customerEmail)).size;
+  const uniqueCustomers = new Set(orders.map((o) => o.userId)).size;
 
   const kpis = [
     {
       title: 'Total Revenue',
-      value: `$${totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      value: `₹${totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
       change: '+14.2%',
       isPositive: true,
       subtext: 'vs. previous 30 days',
@@ -34,7 +34,7 @@ export const KPICards = () => {
       value: totalOrdersCount.toString(),
       change: '+8.7%',
       isPositive: true,
-      subtext: `${orders.filter(o => o.fulfillmentStatus === 'Delivered').length} fulfilled`,
+      subtext: `${orders.filter(o => (o.status || o.fulfillmentStatus) === 'Delivered').length} fulfilled`,
       icon: ShoppingBag,
       color: 'bg-blue-500/10 text-blue-600 border-blue-200'
     },

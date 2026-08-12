@@ -1,21 +1,42 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Modal } from '../ui/Modal';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
-import { Star, ShoppingCart, Check, ShieldCheck, Truck, RefreshCw } from 'lucide-react';
+import { Star, ShoppingCart, Check, ShieldCheck, Truck, RefreshCw, Heart } from 'lucide-react';
 
 export const ProductDetailModal = () => {
-  const { selectedProductDetail, setSelectedProductDetail, addToCart } = useApp();
+  const { selectedProductDetail, setSelectedProductDetail, addToCart, wishlist, toggleWishlist } = useApp();
   const [qty, setQty] = useState(1);
   const [isAdded, setIsAdded] = useState(false);
+  const [liveStock, setLiveStock] = useState(0);
+
+  const isFavorited = selectedProductDetail ? wishlist.some(p => p.id === selectedProductDetail.id) : false;
+
+  useEffect(() => {
+    if (selectedProductDetail) {
+      setLiveStock(selectedProductDetail.stock);
+      const ws = new WebSocket('ws://localhost:3000');
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.productId === selectedProductDetail.id) {
+            setLiveStock(data.newStock);
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      };
+      return () => ws.close();
+    }
+  }, [selectedProductDetail]);
 
   if (!selectedProductDetail) return null;
 
   const product = selectedProductDetail;
 
   const handleAddToCart = () => {
-    if (product.stock <= 0) return;
+    if (liveStock <= 0) return;
     addToCart(product, qty);
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 1500);
@@ -48,8 +69,21 @@ export const ProductDetailModal = () => {
         <div className="flex flex-col justify-between space-y-4">
           <div>
             <div className="flex items-center justify-between gap-2 mb-1">
-              <Badge variant="blue">{product.category}</Badge>
-              <span className="text-xs font-mono text-slate-400">SKU: {product.sku}</span>
+              <div className="flex items-center gap-2">
+                <Badge variant="blue">{typeof product.category === 'object' ? product.category?.name : (product.category || 'N/A')}</Badge>
+                <span className="text-xs font-mono text-slate-400">SKU: {product.sku || 'N/A'}</span>
+              </div>
+              <button 
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleWishlist(product);
+                }}
+                className={`p-2 rounded-full shadow-sm transition-colors ${
+                  isFavorited ? 'bg-rose-50 text-rose-500' : 'bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-rose-500'
+                }`}
+              >
+                <Heart className={`w-5 h-5 ${isFavorited ? 'fill-rose-500 text-rose-500' : ''}`} />
+              </button>
             </div>
 
             <h2 className="text-xl font-extrabold text-slate-900 leading-tight">
@@ -72,11 +106,11 @@ export const ProductDetailModal = () => {
             {/* Price */}
             <div className="mt-3 flex items-baseline gap-3">
               <span className="text-2xl font-black text-slate-900 font-tabular">
-                ${product.price.toFixed(2)}
+                ₹{product.price.toFixed(2)}
               </span>
               {product.originalPrice && (
                 <span className="text-sm text-slate-400 font-tabular line-through">
-                  ${product.originalPrice.toFixed(2)}
+                  ₹{product.originalPrice.toFixed(2)}
                 </span>
               )}
             </div>
@@ -127,17 +161,17 @@ export const ProductDetailModal = () => {
               </div>
 
               <Button
-                variant={isAdded ? 'success' : product.stock <= 0 ? 'outline' : 'primary'}
-                disabled={product.stock <= 0}
+                variant={isAdded ? 'success' : liveStock <= 0 ? 'outline' : 'primary'}
+                disabled={liveStock <= 0}
                 onClick={handleAddToCart}
                 icon={isAdded ? Check : ShoppingCart}
                 className="flex-1 py-2.5"
               >
                 {isAdded
                   ? 'Added to Cart!'
-                  : product.stock <= 0
+                  : liveStock <= 0
                   ? 'Out of Stock'
-                  : `Add ${qty} to Cart - $${(product.price * qty).toFixed(2)}`}
+                  : `Add ${qty} to Cart - ₹${(product.price * qty).toFixed(2)}`}
               </Button>
             </div>
 

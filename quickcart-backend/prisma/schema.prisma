@@ -30,26 +30,36 @@ model Category {
 }
 
 model Product {
-  id          String      @id @default(uuid()) @map("_id")
-  name        String
-  description String
-  price       Int         // In cents
-  stock       Int
-  isActive    Boolean     @default(true)
-  categoryId  String
-  category    Category    @relation(fields: [categoryId], references: [id])
-  orderItems  OrderItem[]
+  id            String      @id @default(uuid()) @map("_id")
+  title         String
+  sku           String      @unique
+  description   String
+  price         Int         // In cents
+  originalPrice Int?        // In cents
+  stock         Int
+  rating        Float       @default(0.0)
+  reviewsCount  Int         @default(0)
+  badge         String?
+  image         String
+  features      String[]
+  isActive      Boolean     @default(true)
+  categoryId    String
+  category      Category    @relation(fields: [categoryId], references: [id])
+  orderItems    OrderItem[]
 }
 
 model Order {
-  id           String      @id @default(uuid()) @map("_id")
-  userId       String
-  user         User        @relation(fields: [userId], references: [id])
-  totalAmount  Int
-  status       OrderStatus @default(PENDING)
-  stripePiId   String?     @unique
-  items        OrderItem[]
-  createdAt    DateTime    @default(now())
+  id              String      @id @default(uuid()) @map("_id")
+  userId          String
+  user            User        @relation(fields: [userId], references: [id])
+  totalAmount     Int
+  status          OrderStatus @default(PENDING)
+  stripePiId      String?     @unique
+  shippingAddress String?
+  customerName    String?
+  customerEmail   String?
+  items           OrderItem[]
+  createdAt       DateTime    @default(now())
 }
 
 enum OrderStatus {

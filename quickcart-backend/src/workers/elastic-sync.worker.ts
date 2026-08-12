@@ -3,9 +3,22 @@ import { env } from '../config/env';
 import { prisma } from '../config/db';
 import { elasticClient } from '../config/elastic';
 import { logger } from '../config/logger';
+import { pipeline } from '@xenova/transformers';
 
 const connection = {
-  url: env.REDIS_URL,
+  host: env.REDIS_URL.split('://')[1].split(':')[0],
+  port: parseInt(env.REDIS_URL.split(':')[2] || '6379'),
+};
+
+let embedPipeline: any = null;
+
+const getPipeline = async () => {
+  if (!embedPipeline) {
+    logger.info('Loading Transformers.js model (Xenova/all-MiniLM-L6-v2)...');
+    embedPipeline = await pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2');
+    logger.info('Transformers.js model loaded successfully!');
+  }
+  return embedPipeline;
 };
 
 export const elasticSyncWorker = new Worker(
@@ -19,17 +32,25 @@ export const elasticSyncWorker = new Worker(
       });
 
       if (product) {
+        // Generate Embedding
+        const embed = await getPipeline();
+        const textToEmbed = `${product.title}. ${product.description}`;
+        const output = await embed(textToEmbed, { pooling: 'mean', normalize: true });
+        const vector = Array.from(output.data);
+
         await elasticClient.index({
           index: 'products',
           id: product.id,
           document: {
             id: product.id,
-            name: product.name,
+            title: product.title,
             description: product.description,
             price: product.price,
             stock: product.stock,
             isActive: product.isActive,
             categoryId: product.categoryId,
+            embedding: vector,
+            features: product.features,
           },
         });
         logger.info(`Synced product ${product.id} to Elasticsearch`);
